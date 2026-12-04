@@ -31,6 +31,7 @@
       background: rgba(15,23,42,.88); border: 1px solid rgba(255,255,255,.14);
       display: flex; flex-direction: column;
     }
+    .acesso-principal { grid-column: 1 / -1; min-height: 180px; }
     .icone { font-size: 32px; }
     h2 { font-size: 21px; }
     .card p { color: #cbd5e1; line-height: 1.6; font-size: 14px; flex-grow: 1; }
@@ -76,14 +77,14 @@
       <p class="descricao">Um só lugar para acessar as ferramentas do Ministério de Louvor da nossa igreja.</p>
     </section>
     <section class="opcoes" aria-label="Áreas do IBAV Music">
+      <article class="card acesso-principal"><div class="icone" aria-hidden="true">👥</div><h2>Entrar no aplicativo</h2><p>Acesse sua conta para consultar escalas, repertório, setlists e as ferramentas do ministério, conforme suas permissões.</p><a class="botao" href="./app.html">Fazer login</a></article>
       <article class="card"><div class="icone" aria-hidden="true">🎤</div><h2>Sugerir Músicas</h2><p>Envie sugestões de músicas para o ministério.</p><a class="botao" href="https://script.google.com/macros/s/AKfycbzMkzQdeCOhNbLnlM2-DQjdQx-erQ3safYzzCQ0HJJam0Wf5gXOvg2xhG204nTn_ifRDw/exec?pagina=sugerir" target="_self" rel="noopener noreferrer">Enviar sugestão</a></article>
       <article class="card"><div class="icone" aria-hidden="true">🎧</div><h2>Central de Avaliação</h2><p>Avalie as músicas sugeridas para o repertório.</p><a class="botao" href="https://script.google.com/macros/s/AKfycbytpeVA8nUIY2vsMT9oOweG8kFghZUIFbIdvwialilL93cWPmK5HKMv_vzRpyzPW8Lcow/exec" target="_self" rel="noopener noreferrer">Acessar Central</a></article>
-      <article class="card"><div class="icone" aria-hidden="true">👥</div><h2>Membro</h2><p>Um único acesso para escalas, participação, indisponibilidades, trocas, repertório e setlists.</p><a class="botao" href="./app.html" target="_self" rel="noopener noreferrer">Entrar na Área Membro</a></article>
-      <article class="card"><div class="icone" aria-hidden="true">⚙️</div><h2>Administração</h2><p>Gerencie escalas, publicações, lideranças e acessos dos integrantes.</p><a class="botao" href="./app.html">Entrar na Administração</a></article>
+
     </section>
-    <p>Configure as notificações pelo sino dentro da Área Membro.</p>
+    <p>Configure as notificações pelo sino dentro do aplicativo.</p>
   </main>
-  <p style="max-width:1050px;margin:0 auto;padding:0 20px;color:#cbd5e1;font-size:12px;text-align:center">A Área Membro utiliza login por PIN. A Administração utiliza autenticação Google e permissões verificadas no servidor.</p>
+  <p style="max-width:1050px;margin:0 auto;padding:0 20px;color:#cbd5e1;font-size:12px;text-align:center">Entre com seu usuário e PIN ou utilize o acesso administrativo pelo Google.</p>
   <footer>IBAV MUSIC — Igreja Batista Ação e Vida</footer>
   <script>
     if ('serviceWorker' in navigator) {
