@@ -1061,7 +1061,7 @@ async function ibavProximasCarregar_(){
  const meses=[hoje.slice(0,7),new Date(Date.UTC(ano,mes,1)).toISOString().slice(0,7)];
  const rpc=(nome,m)=>new Promise((ok,fail)=>ibavRpc.run.withSuccessHandler(ok).withFailureHandler(fail)[nome](token,m));
  const eventos=[];let falhas=0;
- for(const m of meses){if(!ativo())return;try{const d=await rpc('visualizarEscalaMensalIBAV',m);eventos.push(...(d.eventos||[]).filter(e=>e.minhaEscala===true&&String(e.status).trim().toUpperCase()==='PUBLICADO'&&String(e.data)>=hoje));}catch(_){falhas++;}}
+ for(const m of meses){if(!ativo())return;try{const d=await rpc('visualizarEscalaMensalIBAV',m);if(d.souInstrumentista===true){await ibavProximoSetlistMusico_(root,ativo,rpc,hoje,meses);return;}eventos.push(...(d.eventos||[]).filter(e=>e.minhaEscala===true&&String(e.status).trim().toUpperCase()==='PUBLICADO'&&String(e.data)>=hoje));}catch(_){falhas++;}}
  if(!ativo())return;
  const lista=[...new Map(eventos.map(e=>[e.idCulto,e])).values()].sort((a,b)=>String(a.data).localeCompare(String(b.data))||String(a.horario).localeCompare(String(b.horario))).slice(0,3);
  root.replaceChildren();const add=(tag,text,parent=root)=>{const e=document.createElement(tag);e.textContent=text;parent.append(e);return e;};
@@ -1084,6 +1084,35 @@ async function ibavProximasCarregar_(){
   if(!ativo())return;
   for(const e of lista.filter(x=>String(x.data).slice(0,7)===m)){const el=cards.get(String(e.idCulto));if(!el?.isConnected)continue;el.textContent=publicados===null?'Não foi possível consultar o setlist.':publicados.has(String(e.idCulto))?'Setlist publicado':'Setlist ainda não publicado';if(publicados?.has(String(e.idCulto))){const b=add('button','Ver setlists',el.parentNode);b.type='button';b.className='ibav-secondary';b.onclick=()=>abrirPagina('setlists');}}
  }
+}
+
+async function ibavProximoSetlistMusico_(root,ativo,rpc,hoje,meses){
+ if(!ativo())return;
+ root.replaceChildren();
+ const add=(tag,text,parent=root)=>{const e=document.createElement(tag);e.textContent=text;parent.append(e);return e;};
+ add('h2','Seu próximo setlist');
+ const aviso=add('p','Carregando próximo setlist...');aviso.className='empty';
+ let escolhido=null, repertorio=[], falha=false;
+ for(const mes of meses){
+  try{
+   const d=await rpc('listarSetlistsPublicadosMesIBAV',mes);
+   if(!ativo())return;
+   const cultos=(d.cultos||[]).filter(c=>String(c.data)>=hoje&&String(c.statusSetlist).toUpperCase()==='PUBLICADO').sort((a,b)=>String(a.data).localeCompare(String(b.data))||String(a.horario).localeCompare(String(b.horario)));
+   if(cultos.length){escolhido=cultos[0];repertorio=d.repertorio||[];break;}
+  }catch(_){falha=true;break;}
+ }
+ if(!ativo())return;
+ if(escolhido){
+  aviso.remove();const card=add('div','');card.className='ibav-proxima-card';
+  add('h3',escolhido.nome||escolhido.tipo||'Culto',card);
+  add('p',new Date(escolhido.data+'T12:00:00Z').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})+(escolhido.horario?' · '+escolhido.horario:''),card);
+  const mapa=new Map(repertorio.map(m=>[String(m.idMusica),m]));
+  const itens=[...(escolhido.itens||[])].sort((a,b)=>Number(a.ordem)-Number(b.ordem));
+  if(!itens.length)add('p','Nenhuma música cadastrada neste setlist.',card);
+  else{const lista=add('ol','',card);lista.style.paddingLeft='22px';for(const i of itens){const m=mapa.get(String(i.idMusica))||{};const li=add('li','',lista);li.style.margin='8px 0';add('strong',m.titulo||'Música não encontrada',li);if(m.interprete){const cantor=add('div',m.interprete,li);cantor.className='empty';}}}
+ }else aviso.textContent=falha?'Não foi possível consultar o próximo setlist. Tente atualizar.':'Nenhum próximo setlist publicado neste mês ou no seguinte.';
+ const btn=add('button','Ver setlists');btn.type='button';btn.className='ibav-secondary';btn.onclick=()=>abrirPagina('setlists');
+ const refresh=add('button','Atualizar');refresh.type='button';refresh.className='ibav-secondary';refresh.style.marginLeft='8px';refresh.onclick=()=>ibavProximasCarregar_();
 }
 
 function ibavAtualizarBotoesVisaoEscalas() {
