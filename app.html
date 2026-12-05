@@ -4,6 +4,8 @@
 <head>
   <base target="_top">
 <link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" href="./logo-ibav-music.png">
+<link rel="apple-touch-icon" href="./logo-ibav-music.png">
 <script src="./rpc-homolog.js?v=300"></script>
   <meta charset="UTF-8">
   <meta name="viewport"
@@ -716,6 +718,7 @@ body {color-scheme:dark;font-family:system-ui,-apple-system,BlinkMacSystemFont,"
 }
 @media(prefers-reduced-motion:reduce){.main .card,.main .ibav-progress>div{transition:none}.main .card:hover{transform:none}}
 </style>
+<style>#ibavProximas .ibav-proxima-card{padding:14px 16px;margin:10px 0;background:#251638;border:1px solid #543377;border-left:4px solid #a855f7;border-radius:12px}#ibavProximas .ibav-proxima-card h3{margin:5px 0}#ibavProximas .ibav-proxima-card p{margin:6px 0}#ibavProximas small{color:#c4b5fd;font-weight:700;letter-spacing:.06em}</style>
 </head>
 
 <body>
@@ -767,6 +770,7 @@ body {color-scheme:dark;font-family:system-ui,-apple-system,BlinkMacSystemFont,"
       inicio: {
         titulo: "Área do Membro",
         conteudo: `<div class="section"><h2>Bem-vindo ao seu espaço</h2><p class="empty">Consulte suas escalas, responda participações e acompanhe as atividades do ministério em um único acesso.</p></div>
+        <section class="section" id="ibavProximas" aria-live="polite"><h2>Suas próximas escalas</h2><p class="empty">Carregando próximas escalas...</p></section>
         <div class="ibav-atalhos" style="margin-top:18px">
           <button class="card ibav-atalho" data-ir="escalas"><strong>📅 Escalas</strong><span>Consulte os cultos e as equipes publicadas.</span></button>
           <button class="card ibav-atalho" data-ir="participacoes"><strong>✓ Participação</strong><span>Confirme sua presença ou informe que não poderá participar.</span></button>
@@ -927,6 +931,7 @@ function abrirPagina(nome) {
     );
   });
 
+  if (nome === "inicio") ibavProximasCarregar_();
   // Carrega os dados quando abrir a tela Escalas
   if (nome === "escalas") {
     ibavAtualizarBotoesVisaoEscalas();
@@ -1018,12 +1023,16 @@ function carregarCalendario() {
     mesCalendario
   );
 
+  if (ibavPerfil !== "ADMINISTRADOR" || ibavVisaoEscalas === "minhas") {
+    ibavCarregarQuadroMembro_(mesSolicitado);
+    return;
+  }
   ibavRpc.run
     .withSuccessHandler(cultos => {
       if (
         !document.getElementById("calendarContent") ||
         obterMesReferencia(mesCalendario) !==
-          mesSolicitado
+          mesSolicitado || ibavVisaoEscalas === "minhas" || document.getElementById("calendarContent") !== conteudo
       ) return;
 
       cultosCalendario = cultos;
@@ -1035,12 +1044,46 @@ function carregarCalendario() {
         "calendarContent"
       );
 
-      if (elemento) {
+      if (elemento === conteudo && ibavVisaoEscalas !== "minhas" && obterMesReferencia(mesCalendario)===mesSolicitado) {
         elemento.textContent =
           "Erro ao carregar: " + erro.message;
       }
     })
     .obterCalendarioEscalasIBAV(ibavToken, mesSolicitado);
+}
+
+
+async function ibavProximasCarregar_(){
+ const root=document.getElementById('ibavProximas'),token=ibavToken;if(!root||!token)return;
+ const ativo=()=>root.isConnected&&ibavToken===token;
+ const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
+ const [ano,mes]=hoje.split('-').map(Number);
+ const meses=[hoje.slice(0,7),new Date(Date.UTC(ano,mes,1)).toISOString().slice(0,7)];
+ const rpc=(nome,m)=>new Promise((ok,fail)=>ibavRpc.run.withSuccessHandler(ok).withFailureHandler(fail)[nome](token,m));
+ const eventos=[];let falhas=0;
+ for(const m of meses){if(!ativo())return;try{const d=await rpc('visualizarEscalaMensalIBAV',m);eventos.push(...(d.eventos||[]).filter(e=>e.minhaEscala===true&&String(e.status).trim().toUpperCase()==='PUBLICADO'&&String(e.data)>=hoje));}catch(_){falhas++;}}
+ if(!ativo())return;
+ const lista=[...new Map(eventos.map(e=>[e.idCulto,e])).values()].sort((a,b)=>String(a.data).localeCompare(String(b.data))||String(a.horario).localeCompare(String(b.horario))).slice(0,3);
+ root.replaceChildren();const add=(tag,text,parent=root)=>{const e=document.createElement(tag);e.textContent=text;parent.append(e);return e;};
+ add('h2','Suas próximas escalas');
+ if(falhas)add('p','Não foi possível consultar todos os meses. Atualize para tentar novamente.').className='empty';
+ if(!lista.length&&!falhas)add('p','Nenhuma próxima escala publicada neste mês ou no seguinte.').className='empty';
+ const cards=new Map();
+ for(const [i,e] of lista.entries()){
+  const card=add('div','');card.className='ibav-proxima-card';
+  if(i===0)add('small','PRÓXIMA ESCALA',card);
+  add('h3',e.tipo||'Culto',card);
+  const data=new Date(e.data+'T12:00:00Z');
+  add('p',data.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})+(e.horario?' · '+e.horario:''),card);
+  const set=add('p','Consultando setlist...',card);set.className='empty';cards.set(String(e.idCulto),set);
+ }
+ const btn=add('button','Ver minhas escalas');btn.type='button';btn.className='ibav-secondary';btn.onclick=()=>{ibavVisaoEscalas='minhas';mesCalendario=new Date(ano,mes-1,1);abrirPagina('escalas');};
+ const refresh=add('button','Atualizar');refresh.type='button';refresh.className='ibav-secondary';refresh.style.marginLeft='8px';refresh.onclick=()=>{root.innerHTML='<h2>Suas próximas escalas</h2><p class="empty">Carregando...</p>';ibavProximasCarregar_();};
+ for(const m of [...new Set(lista.map(e=>String(e.data).slice(0,7)))]){
+  if(!ativo())return;let publicados=null;try{const d=await rpc('listarSetlistsPublicadosMesIBAV',m);publicados=new Set((d.cultos||[]).map(c=>String(c.idCulto)));}catch(_){}
+  if(!ativo())return;
+  for(const e of lista.filter(x=>String(x.data).slice(0,7)===m)){const el=cards.get(String(e.idCulto));if(!el?.isConnected)continue;el.textContent=publicados===null?'Não foi possível consultar o setlist.':publicados.has(String(e.idCulto))?'Setlist publicado':'Setlist ainda não publicado';if(publicados?.has(String(e.idCulto))){const b=add('button','Ver setlists',el.parentNode);b.type='button';b.className='ibav-secondary';b.onclick=()=>abrirPagina('setlists');}}
+ }
 }
 
 function ibavAtualizarBotoesVisaoEscalas() {
@@ -1071,8 +1114,7 @@ document.addEventListener('click', evento => {
   ibavAtualizarBotoesVisaoEscalas();
   const detalhes = document.getElementById('calendarDetails');
   if (detalhes) detalhes.replaceChildren();
-  if (ibavPerfil !== "ADMINISTRADOR") ibavCarregarQuadroMembro_(obterMesReferencia(mesCalendario));
-  else renderizarCalendario();
+  carregarCalendario();
 });
 
 // Quadro mensal dos membros: dados publicados do endpoint mensal + seleção pessoal do calendário.
@@ -1080,15 +1122,17 @@ const ibavEscalaMensalCache_ = {};
 function ibavCarregarQuadroMembro_(mes) {
   const alvo = document.getElementById('calendarContent');
   if (!alvo) return;
+  const token=ibavToken, visao=ibavVisaoEscalas;
+  const valido=()=>document.getElementById("calendarContent")===alvo && ibavToken===token && ibavVisaoEscalas===visao && obterMesReferencia(mesCalendario)===mes;
   ibavMesIniciar_();
   alvo.className = '';
   alvo.innerHTML = '<p class="empty">Carregando escala mensal...</p>';
   ibavRpc.run.withSuccessHandler(dados => {
     ibavEscalaMensalCache_[mes] = dados;
-    if (ibavPerfil === 'ADMINISTRADOR' || obterMesReferencia(mesCalendario) !== mes) return;
+    if (!valido()) return;
     const atual = document.getElementById('calendarContent');
     if (!atual) return;
-    const eventos = (dados.eventos || []).filter(e => ibavVisaoEscalas !== 'minhas' || e.minhaEscala === true);
+    const eventos = (dados.eventos || []).filter(e => visao !== 'minhas' || (e.minhaEscala === true && String(e.status).trim().toUpperCase()==='PUBLICADO')).map(e=>visao==='minhas'?{...e,participantes:(e.participantes||[]).filter(p=>String(p.status).trim().toUpperCase()==='PUBLICADA')}:e);
     const quadro = ibavMesMontarQuadro_({...dados, eventos});
     atual.innerHTML = quadro.replace(/<button type="button" id="ibavImprimirMes"[\s\S]*?<\/button>/, '');
     const titulo = atual.querySelector('.ibav-mes-topo h3');
@@ -1096,7 +1140,7 @@ function ibavCarregarQuadroMembro_(mes) {
     if (!eventos.length) atual.innerHTML = '<p class="empty">' + (ibavVisaoEscalas === 'minhas' ? 'Você não está escalado em nenhum culto deste mês.' : 'Nenhuma escala publicada neste mês.') + '</p>';
   }).withFailureHandler(err => {
     const atual = document.getElementById('calendarContent');
-    if (atual) atual.textContent = 'Erro ao carregar escala mensal: ' + err.message;
+    if (valido() && atual) atual.textContent = 'Erro ao carregar escala mensal: ' + err.message;
   }).visualizarEscalaMensalIBAV(ibavToken, mes);
 }
 
